@@ -7,8 +7,8 @@ import com.qualcomm.robotcore.hardware.DcMotorEx;
 import com.qualcomm.robotcore.hardware.CRServo;
 import com.qualcomm.robotcore.hardware.Servo;
 
-@TeleOp(name = "Teleop wheels only", group = "TeleOp")
-public class opmode01 extends LinearOpMode {
+@TeleOp(name = "Teleop   ", group = "TeleOp")
+public class OpMode01 extends LinearOpMode {
 
     // Drive Motors (Cast as DcMotorEx for enhanced encoder support)
     private DcMotorEx frontLeft;
@@ -18,9 +18,7 @@ public class opmode01 extends LinearOpMode {
 
     // Mechanism Motors and Servos
     private CRServo leftIntake;
-    private CRServo rightIntake;
     private DcMotor Shooter;
-    private Servo lshServo;
     private Servo rshServo;
     private DcMotor feedServo;
 
@@ -33,11 +31,9 @@ public class opmode01 extends LinearOpMode {
         backRight = hardwareMap.get(DcMotorEx.class, "backRight");
 
         leftIntake = hardwareMap.get(CRServo.class, "leftIntake");
-        rightIntake = hardwareMap.get(CRServo.class, "rightIntake");
         Shooter = hardwareMap.get(DcMotor.class, "Shooter");
-        lshServo = hardwareMap.get(Servo.class, "lshServo");
-        rshServo = hardwareMap.get(Servo.class, "rshServo");
         feedServo = hardwareMap.get(DcMotor.class, "feedServo");
+        rshServo = hardwareMap.get(Servo.class, "intermediate");
 
         // 1. Motor Directions (Invert Left side so positive power moves robot forward)
         frontLeft.setDirection(DcMotor.Direction.REVERSE);
@@ -71,16 +67,16 @@ public class opmode01 extends LinearOpMode {
 
         while (opModeIsActive()) {
             // 4. Mecanum Joystick Control Inputs
-            double lsy = -gamepad1.left_stick_y;  // Forward/Backward (inverted stick Y)
-            double lsx = gamepad1.left_stick_x * 1.1; // Strafe Left/Right (1.1 compensates for lateral friction)
-            double rsx = gamepad1.right_stick_x; // Turn Left/Right
+            double ly = -gamepad1.left_stick_y;  // Forward/Backward (inverted stick Y)
+            double lx = gamepad1.left_stick_x * 1.1; // Strafe Left/Right (1.1 compensates for lateral friction)
+            double rx = gamepad1.right_stick_x; // Turn Left/Right
 
             // 5. Calculate Mecanum Motor Powers
-            double denominator = Math.max(Math.abs(lsy) + Math.abs(lsx) + Math.abs(rsx), 1.0);
-            double frontLeftPower  = (lsy + lsx + rsx) / denominator;
-            double backLeftPower   = (lsy - lsx + rsx) / denominator;
-            double frontRightPower = (lsy - lsx - rsx) / denominator;
-            double backRightPower  = (lsy + lsx - rsx) / denominator;
+            double denominator = Math.max(Math.abs(ly) + Math.abs(lx) + Math.abs(rx), 1.0);
+            double frontLeftPower = (ly + lx + rx) / denominator;
+            double backLeftPower = (ly - lx + rx) / denominator;
+            double frontRightPower = (ly - lx - rx) / denominator;
+            double backRightPower = (ly + lx - rx) / denominator;
 
             // Apply Powers to Drive Motors
             frontLeft.setPower(frontLeftPower);
@@ -89,26 +85,28 @@ public class opmode01 extends LinearOpMode {
             backRight.setPower(backRightPower);
 
             // Mechanism Logic
-            boolean feeder = gamepad1.left_bumper;
+            boolean a1 = gamepad1.left_bumper;
             boolean Nectar = gamepad1.a;
             boolean Pollen = gamepad1.b;
+            boolean open = gamepad1.x;
+            double shooter = 0.5 * gamepad1.right_trigger;
+
 
             leftIntake.setPower(1);
-            rightIntake.setPower(1);
-            Shooter.setPower(0.5);
+            Shooter.setPower(shooter);
 
-            if (Nectar) {
-                lshServo.setPosition(0.8);
-                rshServo.setPosition(0.8);
-            }
-            if (Pollen) {
-                lshServo.setPosition(0.2);
-                rshServo.setPosition(0.2);
-            }
-            if (feeder) {
+
+            if (a1) {
                 feedServo.setPower(1);
                 sleep(500);
                 feedServo.setPower(0);
+            }
+            if (open) {
+                rshServo.setPosition(0.8);
+                sleep(300);
+                rshServo.setPosition(0.45);
+                telemetry.addLine("intermediate");
+                telemetry.update();
             }
 
             // 6. Telemetry Feedback for Encoders
