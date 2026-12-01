@@ -11,12 +11,15 @@ import com.qualcomm.robotcore.hardware.Servo;
 import java.util.List;
 import org.firstinspires.ftc.robotcore.external.hardware.camera.WebcamName;
 import org.firstinspires.ftc.robotcore.external.navigation.AngleUnit;
+import org.firstinspires.ftc.robotcore.external.navigation.DistanceUnit;
+import org.firstinspires.ftc.robotcore.external.navigation.Position;
+import org.firstinspires.ftc.robotcore.external.navigation.YawPitchRollAngles;
 import org.firstinspires.ftc.vision.VisionPortal;
 import org.firstinspires.ftc.vision.apriltag.AprilTagDetection;
 import org.firstinspires.ftc.vision.apriltag.AprilTagProcessor;
 
-@TeleOp(name = "Teleop", group = "TeleOp")
-public class OpMode01 extends LinearOpMode {
+@TeleOp(name = "Teleop2", group = "TeleOp")
+public class OpMode02 extends LinearOpMode {
 
     // Drive Motors
     private DcMotorEx frontLeft;
@@ -34,111 +37,108 @@ public class OpMode01 extends LinearOpMode {
     private IMU imu;
     private double robotX = 0.0;
     private double robotY = 0.0;
-    private double heading = 0.0; // radians, counter-clockwise positive
+    private double heading = 0.0;
 
     private int lastFL = 0, lastFR = 0, lastBL = 0, lastBR = 0;
 
     // Drive Modes & Y-Button Target State
     private boolean fieldCentric = true;
     private boolean goingToTarget = false;
-    private boolean lastBumperYState = false;
+    private boolean lastYPressed = false;
+    private boolean lastBPressed = false;
 
     // Webcam & AprilTag Vision
     private VisionPortal visionPortal;
     private AprilTagProcessor aprilTag;
 
-    // Tunable Constants (calibrate TICKS_PER_INCH and TARGET_X/TARGET_Y on your robot)
+    // Tunable Constants
     private static final double TICKS_PER_INCH = 45.0;
-    private static final double STRAFE_FACTOR = 1.1; // compensates for lateral friction
+    private static final double STRAFE_FACTOR = 1.1;
 
-    private static final double TARGET_X = 24.0; // inches
-    private static final double TARGET_Y = 24.0; // inches
+    private static final double TARGET_X = 24.0;
+    private static final double TARGET_Y = 24.0;
     private static final double DRIVE_KP = 0.04;
     private static final double MAX_AUTO_POWER = 0.5;
     private static final double ARRIVAL_TOLERANCE_IN = 1.5;
 
     @Override
     public void runOpMode() {
-        // Hardware Mapping
-        frontLeft = hardwareMap.get(DcMotorEx.class, "frontLeft");
-        frontRight = hardwareMap.get(DcMotorEx.class, "frontRight");
-        backLeft = hardwareMap.get(DcMotorEx.class, "backLeft");
-        backRight = hardwareMap.get(DcMotorEx.class, "backRight");
+        // Hardware Mapping with null checks so missing devices don't immediately crash
+        frontLeft = hardwareMap.tryGet(DcMotorEx.class, "frontLeft");
+        frontRight = hardwareMap.tryGet(DcMotorEx.class, "frontRight");
+        backLeft = hardwareMap.tryGet(DcMotorEx.class, "backLeft");
+        backRight = hardwareMap.tryGet(DcMotorEx.class, "backRight");
 
-        leftIntake = hardwareMap.get(CRServo.class, "leftIntake");
-        Shooter = hardwareMap.get(DcMotor.class, "Shooter");
-        feedServo = hardwareMap.get(DcMotor.class, "feedServo");
-        rshServo = hardwareMap.get(Servo.class, "intermediate");
+        leftIntake = hardwareMap.tryGet(CRServo.class, "leftIntake");
+        Shooter = hardwareMap.tryGet(DcMotor.class, "Shooter");
+        feedServo = hardwareMap.tryGet(DcMotor.class, "feedServo");
+        rshServo = hardwareMap.tryGet(Servo.class, "intermediate");
 
-        // IMU Setup (adjust LogoFacingDirection and UsbFacingDirection to match hub mount)
-        imu = hardwareMap.get(IMU.class, "imu");
-        RevHubOrientationOnRobot orientation = new RevHubOrientationOnRobot(
-                RevHubOrientationOnRobot.LogoFacingDirection.UP,
-                RevHubOrientationOnRobot.UsbFacingDirection.FORWARD
-        );
-        imu.initialize(new IMU.Parameters(orientation));
-        imu.resetYaw();
+        // IMU Setup
+        imu = hardwareMap.tryGet(IMU.class, "imu");
+        if (imu != null) {
+            RevHubOrientationOnRobot orientation = new RevHubOrientationOnRobot(
+                    RevHubOrientationOnRobot.LogoFacingDirection.UP,
+                    RevHubOrientationOnRobot.UsbFacingDirection.FORWARD
+            );
+            imu.initialize(new IMU.Parameters(orientation));
+            imu.resetYaw();
+        }
 
         // Webcam & AprilTag Setup
         initAprilTagWebcam();
 
-        // 1. Motor Directions (Invert Left side so positive power moves robot forward)
-        frontLeft.setDirection(DcMotor.Direction.REVERSE);
-        backLeft.setDirection(DcMotor.Direction.REVERSE);
-        frontRight.setDirection(DcMotor.Direction.FORWARD);
-        backRight.setDirection(DcMotor.Direction.FORWARD);
+        // 1. Motor Directions
+        if (frontLeft != null) frontLeft.setDirection(DcMotor.Direction.REVERSE);
+        if (backLeft != null) backLeft.setDirection(DcMotor.Direction.REVERSE);
+        if (frontRight != null) frontRight.setDirection(DcMotor.Direction.FORWARD);
+        if (backRight != null) backRight.setDirection(DcMotor.Direction.FORWARD);
 
-        // 2. Zero Power Behavior (Brake)
-        frontLeft.setZeroPowerBehavior(DcMotor.ZeroPowerBehavior.BRAKE);
-        frontRight.setZeroPowerBehavior(DcMotor.ZeroPowerBehavior.BRAKE);
-        backLeft.setZeroPowerBehavior(DcMotor.ZeroPowerBehavior.BRAKE);
-        backRight.setZeroPowerBehavior(DcMotor.ZeroPowerBehavior.BRAKE);
+        // 2. Zero Power Behavior
+        if (frontLeft != null) frontLeft.setZeroPowerBehavior(DcMotor.ZeroPowerBehavior.BRAKE);
+        if (frontRight != null) frontRight.setZeroPowerBehavior(DcMotor.ZeroPowerBehavior.BRAKE);
+        if (backLeft != null) backLeft.setZeroPowerBehavior(DcMotor.ZeroPowerBehavior.BRAKE);
+        if (backRight != null) backRight.setZeroPowerBehavior(DcMotor.ZeroPowerBehavior.BRAKE);
 
         // 3. Encoder Configuration
-        frontLeft.setMode(DcMotor.RunMode.STOP_AND_RESET_ENCODER);
-        frontRight.setMode(DcMotor.RunMode.STOP_AND_RESET_ENCODER);
-        backLeft.setMode(DcMotor.RunMode.STOP_AND_RESET_ENCODER);
-        backRight.setMode(DcMotor.RunMode.STOP_AND_RESET_ENCODER);
+        resetAndEnableEncoder(frontLeft);
+        resetAndEnableEncoder(frontRight);
+        resetAndEnableEncoder(backLeft);
+        resetAndEnableEncoder(backRight);
 
-        frontLeft.setMode(DcMotor.RunMode.RUN_USING_ENCODER);
-        frontRight.setMode(DcMotor.RunMode.RUN_USING_ENCODER);
-        backLeft.setMode(DcMotor.RunMode.RUN_USING_ENCODER);
-        backRight.setMode(DcMotor.RunMode.RUN_USING_ENCODER);
-
-        telemetry.addLine("Robot Initialized (IMU + Encoders + AprilTags)");
-        telemetry.addLine("Press Y to drive to target | Press X to zero pose | Press B to toggle field-centric");
-        telemetry.addLine("Wait for start...");
+        telemetry.addLine("Robot Initialized");
+        telemetry.addLine("Webcam status: " + ((aprilTag != null && visionPortal != null) ? "Ready" : "Not detected (odometry fallback)"));
         telemetry.update();
 
         waitForStart();
 
-        lastFL = frontLeft.getCurrentPosition();
-        lastFR = frontRight.getCurrentPosition();
-        lastBL = backLeft.getCurrentPosition();
-        lastBR = backRight.getCurrentPosition();
-
-        boolean lastBState = false;
+        lastFL = getEncoderSafe(frontLeft);
+        lastFR = getEncoderSafe(frontRight);
+        lastBL = getEncoderSafe(backLeft);
+        lastBR = getEncoderSafe(backRight);
 
         while (opModeIsActive()) {
             // Toggle field-centric vs. robot-centric drive with B
-            if (gamepad1.b && !lastBState) {
+            if (gamepad1.b && !lastBPressed) {
                 fieldCentric = !fieldCentric;
             }
-            lastBState = gamepad1.b;
+            lastBPressed = gamepad1.b;
 
-            // Optional: reset yaw and estimated coordinates with X
+            // Reset yaw and estimated coordinates with X
             if (gamepad1.x) {
-                imu.resetYaw();
+                if (imu != null) {
+                    imu.resetYaw();
+                }
                 robotX = 0.0;
                 robotY = 0.0;
                 goingToTarget = false;
             }
 
             // Trigger drive-to-target when Y is pressed
-            if (gamepad1.y && !lastBumperYState) {
+            if (gamepad1.y && !lastYPressed) {
                 goingToTarget = true;
             }
-            lastBumperYState = gamepad1.y;
+            lastYPressed = gamepad1.y;
 
             // Hand control back to manual if driver moves joysticks
             if (Math.hypot(gamepad1.left_stick_x, gamepad1.left_stick_y) > 0.15
@@ -146,14 +146,14 @@ public class OpMode01 extends LinearOpMode {
                 goingToTarget = false;
             }
 
-            // Update pose from IMU + encoders, then refine with AprilTag detections
+            // Update pose from IMU + encoders, then refine with AprilTags if available
             updateOdometry();
             updatePoseFromAprilTags();
 
             // 4. Joystick Inputs
-            double ly = -gamepad1.left_stick_y;               // Forward/Backward
-            double lx = gamepad1.left_stick_x * STRAFE_FACTOR; // Strafe Left/Right
-            double rx = -gamepad1.right_stick_x;              // Turn Left/Right
+            double ly = -gamepad1.left_stick_y;
+            double lx = gamepad1.left_stick_x * STRAFE_FACTOR;
+            double rx = -gamepad1.right_stick_x;
 
             if (goingToTarget) {
                 double dx = TARGET_X - robotX;
@@ -166,7 +166,6 @@ public class OpMode01 extends LinearOpMode {
                     lx = 0.0;
                     rx = 0.0;
                 } else {
-                    // Rotate field error vector (dx, dy) into robot frame
                     double cosH = Math.cos(-heading);
                     double sinH = Math.sin(-heading);
                     double errForward = dx * cosH - dy * sinH;
@@ -187,44 +186,48 @@ public class OpMode01 extends LinearOpMode {
 
             // 5. Calculate Mecanum Motor Powers
             double denominator = Math.max(Math.abs(ly) + Math.abs(lx) + Math.abs(rx), 1.0);
-            double frontLeftPower  = (ly + lx + rx) / denominator;
-            double backLeftPower   = (ly - lx + rx) / denominator;
+            double frontLeftPower = (ly + lx + rx) / denominator;
+            double backLeftPower = (ly - lx + rx) / denominator;
             double frontRightPower = (ly - lx - rx) / denominator;
-            double backRightPower  = (ly + lx - rx) / denominator;
+            double backRightPower = (ly + lx - rx) / denominator;
 
-            frontLeft.setPower(frontLeftPower);
-            backLeft.setPower(backLeftPower);
-            frontRight.setPower(frontRightPower);
-            backRight.setPower(backRightPower);
+            if (frontLeft != null) frontLeft.setPower(frontLeftPower);
+            if (backLeft != null) backLeft.setPower(backLeftPower);
+            if (frontRight != null) frontRight.setPower(frontRightPower);
+            if (backRight != null) backRight.setPower(backRightPower);
 
             // Mechanism Logic
             boolean a1 = gamepad1.left_bumper;
-            boolean Nectar = gamepad1.a;
             boolean open = gamepad1.right_bumper;
             double shooter = 0.5 * gamepad1.right_trigger;
 
-            leftIntake.setPower(1.0);
-            Shooter.setPower(shooter);
+            if (leftIntake != null) leftIntake.setPower(1.0);
+            if (Shooter != null) Shooter.setPower(shooter);
 
-            if (a1) {
+            if (a1 && feedServo != null) {
                 feedServo.setPower(1.0);
                 sleep(500);
                 feedServo.setPower(0.0);
             }
-            if (open) {
+            if (open && rshServo != null) {
                 rshServo.setPosition(0.0);
                 sleep(300);
                 rshServo.setPosition(0.5);
             }
 
             // 6. Telemetry Feedback
-            int visibleTags = (aprilTag != null) ? aprilTag.getDetections().size() : 0;
+            int visibleTags = 0;
+            if (aprilTag != null && visionPortal != null) {
+                List<AprilTagDetection> detections = aprilTag.getDetections();
+                if (detections != null) {
+                    visibleTags = detections.size();
+                }
+            }
+
             telemetry.addData("Drive Status", goingToTarget ? "Going to Target" : (fieldCentric ? "Field-Centric" : "Robot-Centric"));
             telemetry.addData("Position (X, Y)", "(%.1f, %.1f) in", robotX, robotY);
             telemetry.addData("Heading (deg)", "%.1f", Math.toDegrees(heading));
             telemetry.addData("Visible AprilTags", visibleTags);
-            telemetry.addData("FL / FR Encoders", "%d / %d", frontLeft.getCurrentPosition(), frontRight.getCurrentPosition());
-            telemetry.addData("BL / BR Encoders", "%d / %d", backLeft.getCurrentPosition(), backRight.getCurrentPosition());
             telemetry.update();
         }
 
@@ -234,24 +237,50 @@ public class OpMode01 extends LinearOpMode {
     }
 
     private void initAprilTagWebcam() {
+        WebcamName webcam = hardwareMap.tryGet(WebcamName.class, "Webcam 1");
+        if (webcam == null) {
+            aprilTag = null;
+            visionPortal = null;
+            return;
+        }
+
+        Position cameraPosition = new Position(
+                DistanceUnit.INCH,
+                0.0,
+                6.0,
+                10.0,
+                0
+        );
+
+        YawPitchRollAngles cameraOrientation = new YawPitchRollAngles(
+                AngleUnit.DEGREES,
+                0.0,
+                0.0,
+                0.0,
+                0
+        );
+
         aprilTag = new AprilTagProcessor.Builder()
+                .setCameraPose(cameraPosition, cameraOrientation)
                 .setDrawCubeProjection(true)
                 .setDrawTagOutline(true)
                 .build();
 
         visionPortal = new VisionPortal.Builder()
-                .setCamera(hardwareMap.get(WebcamName.class, "Webcam 1"))
+                .setCamera(webcam)
                 .addProcessor(aprilTag)
                 .build();
     }
 
     private void updateOdometry() {
-        heading = imu.getRobotYawPitchRollAngles().getYaw(AngleUnit.RADIANS);
+        if (imu != null) {
+            heading = imu.getRobotYawPitchRollAngles().getYaw(AngleUnit.RADIANS);
+        }
 
-        int curFL = frontLeft.getCurrentPosition();
-        int curFR = frontRight.getCurrentPosition();
-        int curBL = backLeft.getCurrentPosition();
-        int curBR = backRight.getCurrentPosition();
+        int curFL = getEncoderSafe(frontLeft);
+        int curFR = getEncoderSafe(frontRight);
+        int curBL = getEncoderSafe(backLeft);
+        int curBR = getEncoderSafe(backRight);
 
         double dFL = (curFL - lastFL) / TICKS_PER_INCH;
         double dFR = (curFR - lastFR) / TICKS_PER_INCH;
@@ -273,17 +302,17 @@ public class OpMode01 extends LinearOpMode {
     }
 
     private void updatePoseFromAprilTags() {
-        if (aprilTag == null) {
+        if (aprilTag == null || visionPortal == null) {
             return;
         }
 
         List<AprilTagDetection> detections = aprilTag.getDetections();
-        if (detections.isEmpty()) {
+        if (detections == null || detections.isEmpty()) {
             return;
         }
 
         AprilTagDetection det = detections.get(0);
-        if (det.ftcPose != null) {
+        if (det != null && det.ftcPose != null) {
             double rangeIn = det.ftcPose.range;
             double bearingRad = Math.toRadians(-det.ftcPose.bearing);
 
@@ -291,6 +320,17 @@ public class OpMode01 extends LinearOpMode {
             robotX = rangeIn * Math.cos(heading + bearingRad);
             robotY = rangeIn * Math.sin(heading + bearingRad);
         }
+    }
+
+    private void resetAndEnableEncoder(DcMotorEx motor) {
+        if (motor != null) {
+            motor.setMode(DcMotor.RunMode.STOP_AND_RESET_ENCODER);
+            motor.setMode(DcMotor.RunMode.RUN_USING_ENCODER);
+        }
+    }
+
+    private int getEncoderSafe(DcMotorEx motor) {
+        return (motor != null) ? motor.getCurrentPosition() : 0;
     }
 
     private double clamp(double val, double min, double max) {
