@@ -13,8 +13,10 @@ import com.qualcomm.robotcore.util.Range;
  *   Left stick left/right = turn left / turn rights
  *
  * Shooter: press B to turn ON, press B again to turn OFF.
+ *          Hold X to run in reverse.
  *          D-pad RIGHT = speed up, D-pad LEFT = speed down.
  * Intake:  press Y to turn ON, press Y again to turn OFF.
+ *          Hold A to run in reverse.
  *          D-pad UP    = speed up, D-pad DOWN = speed down.
  */
 @TeleOp(name = "Robot TeleOp", group = "Competition")
@@ -110,12 +112,18 @@ public class opmodeGucci extends OpMode {
         // ---------- Shooter (B toggles on/off) ----------
         if (gamepad1.b && !lastB) shooterOn = !shooterOn;
         lastB = gamepad1.b;
-        shooter.setPower(shooterOn ? shooterSpeed : 0.0);
+        double shooterPower = gamepad1.x
+                ? -shooterSpeed
+                : shooterOn ? shooterSpeed : 0.0;
+        shooter.setPower(shooterPower);
 
         // ---------- Intake (Y toggles on/off) ----------
         if (gamepad1.y && !lastY) intakeOn = !intakeOn;
         lastY = gamepad1.y;
-        intake.setPower(intakeOn ? intakeSpeed : 0.0);
+        double intakePower = gamepad1.a
+                ? -intakeSpeed
+                : intakeOn ? intakeSpeed : 0.0;
+        intake.setPower(intakePower);
 
         // ---------- Telemetry ----------
         telemetry.addLine("=== DRIVE ===");
@@ -125,14 +133,14 @@ public class opmodeGucci extends OpMode {
         telemetry.addData("Right motor power", "%.2f", rightDrive.getPower());
 
         telemetry.addLine("=== SHOOTER ===");
-        telemetry.addData("State (B)", shooterOn ? "RUNNING" : "OFF");
+        telemetry.addData("State (B/X)", gamepad1.x ? "REVERSE" : shooterOn ? "RUNNING" : "OFF");
         telemetry.addData("Set speed (D-pad R+/L-)", "%.0f%%", shooterSpeed * 100);
-        telemetry.addData("Motor power", "%.2f", shooter.getPower());
+        telemetry.addData("Motor power", "%.2f", shooterPower);
 
         telemetry.addLine("=== INTAKE ===");
-        telemetry.addData("State (Y)", intakeOn ? "RUNNING" : "OFF");
+        telemetry.addData("State (Y/A)", gamepad1.a ? "REVERSE" : intakeOn ? "RUNNING" : "OFF");
         telemetry.addData("Set speed (D-pad U+/D-)", "%.0f%%", intakeSpeed * 100);
-        telemetry.addData("Motor power", "%.2f", intake.getPower());
+        telemetry.addData("Motor power", "%.2f", intakePower);
 
         telemetry.update();
     }
