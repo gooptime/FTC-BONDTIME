@@ -1,6 +1,7 @@
 package org.firstinspires.ftc.teamcode;
 import com.qualcomm.robotcore.eventloop.opmode.OpMode;
 import com.qualcomm.robotcore.eventloop.opmode.TeleOp;
+import com.qualcomm.robotcore.hardware.CRServo;
 import com.qualcomm.robotcore.hardware.DcMotor;
 import com.qualcomm.robotcore.hardware.DcMotorSimple;
 import com.qualcomm.robotcore.util.Range;
@@ -18,6 +19,7 @@ import com.qualcomm.robotcore.util.Range;
  * Intake:  press Y to turn ON, press Y again to turn OFF.
  *          Hold A to run in reverse.
  *          D-pad UP    = speed up, D-pad DOWN = speed down.
+ * Feeder:  hold LT to feed forward, RT to feed in reverse.
  */
 @TeleOp(name = "Robot TeleOp", group = "Competition")
 public class opmodeGucci extends OpMode {
@@ -26,6 +28,7 @@ public class opmodeGucci extends OpMode {
     private DcMotor rightDrive;
     private DcMotor shooter;
     private DcMotor intake;
+    private CRServo feeder;
 
     // Tuning
     private static final double DEADZONE   = 0.05;
@@ -52,12 +55,14 @@ public class opmodeGucci extends OpMode {
         rightDrive = hardwareMap.get(DcMotor.class, "right_drive");
         shooter    = hardwareMap.get(DcMotor.class, "shooter");
         intake     = hardwareMap.get(DcMotor.class, "intake");
+        feeder     = hardwareMap.get(CRServo.class, "feeder");
 
         // Flip these if something spins the wrong way
         leftDrive.setDirection(DcMotorSimple.Direction.REVERSE);
         rightDrive.setDirection(DcMotorSimple.Direction.FORWARD);
         shooter.setDirection(DcMotorSimple.Direction.REVERSE);
         intake.setDirection(DcMotorSimple.Direction.FORWARD);
+        feeder.setDirection(DcMotorSimple.Direction.FORWARD);
 
         leftDrive.setZeroPowerBehavior(DcMotor.ZeroPowerBehavior.BRAKE);
         rightDrive.setZeroPowerBehavior(DcMotor.ZeroPowerBehavior.BRAKE);
@@ -125,6 +130,11 @@ public class opmodeGucci extends OpMode {
                 : intakeOn ? intakeSpeed : 0.0;
         intake.setPower(intakePower);
 
+        // ---------- Feeder (LT forward, RT reverse) ----------
+        double feederPower = gamepad1.left_trigger - gamepad1.right_trigger;
+        if (Math.abs(feederPower) <= 0.05) feederPower = 0.0;
+        feeder.setPower(feederPower);
+
         // ---------- Telemetry ----------
         telemetry.addLine("=== DRIVE ===");
         telemetry.addData("Stick forward/back", "%.2f", -gamepad1.left_stick_y);
@@ -142,6 +152,13 @@ public class opmodeGucci extends OpMode {
         telemetry.addData("Set speed (D-pad U+/D-)", "%.0f%%", intakeSpeed * 100);
         telemetry.addData("Motor power", "%.2f", intakePower);
 
+        telemetry.addLine("=== FEEDER ===");
+        telemetry.addData("State (LT/RT)", feederPower > 0 ? "FORWARD"
+                : feederPower < 0 ? "REVERSE" : "OFF");
+        telemetry.addData("LT / RT", "%.2f / %.2f",
+                gamepad1.left_trigger, gamepad1.right_trigger);
+        telemetry.addData("Servo power", "%.2f", feederPower);
+
         telemetry.update();
     }
 
@@ -151,6 +168,7 @@ public class opmodeGucci extends OpMode {
         rightDrive.setPower(0);
         shooter.setPower(0);
         intake.setPower(0);
+        feeder.setPower(0);
     }
 
     private double applyDeadzone(double value) {
