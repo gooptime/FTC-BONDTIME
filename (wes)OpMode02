@@ -132,6 +132,11 @@ public class OpMode02 extends LinearOpMode {
                 robotX = 0.0;
                 robotY = 0.0;
                 goingToTarget = false;
+            } 
+            if (gamepad1.dpad_up){
+                feedServo.setPower(-1);
+                sleep(500);
+                feedServo.setPower(0);
             }
 
             // Trigger drive-to-target when Y is pressed
@@ -159,12 +164,18 @@ public class OpMode02 extends LinearOpMode {
                 double dx = TARGET_X - robotX;
                 double dy = TARGET_Y - robotY;
                 double distance = Math.hypot(dx, dy);
-
+                Shooter.setPower(0.5);
                 if (distance <= ARRIVAL_TOLERANCE_IN) {
                     goingToTarget = false;
                     ly = 0.0;
                     lx = 0.0;
                     rx = 0.0;
+                    sleep(1000);
+                    Shooter.setPower(0.5);
+                    rshServo.setPosition(0.0);
+                    sleep(1200);
+                    rshServo.setPosition(0.5);
+                    Shooter.setPower(0);
                 } else {
                     double cosH = Math.cos(-heading);
                     double sinH = Math.sin(-heading);
@@ -199,7 +210,7 @@ public class OpMode02 extends LinearOpMode {
             // Mechanism Logic
             boolean a1 = gamepad1.left_bumper;
             boolean open = gamepad1.right_bumper;
-            double shooter = 0.5 * gamepad1.right_trigger;
+            double shooter = 0.7 * gamepad1.right_trigger;
 
             if (leftIntake != null) leftIntake.setPower(1.0);
             if (Shooter != null) Shooter.setPower(shooter);
@@ -210,7 +221,7 @@ public class OpMode02 extends LinearOpMode {
                 feedServo.setPower(0.0);
             }
             if (open && rshServo != null) {
-                rshServo.setPosition(0.0);
+                rshServo.setPosition(0.8);
                 sleep(300);
                 rshServo.setPosition(0.5);
             }
