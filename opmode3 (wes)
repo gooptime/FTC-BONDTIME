@@ -71,10 +71,10 @@ public class OpMode02 extends LinearOpMode {
     private static final double STRAFE_FACTOR = 1.1;
 
     // Target Shooting Pose & AprilTag ID
-    private static final int GOAL_TAG_ID = 1; // <-- CHANGE THIS to your goal's AprilTag ID
-    private static final double TARGET_X = 24.0;
-    private static final double TARGET_Y = 24.0;
-    private static final double TARGET_HEADING = Math.toRadians(0.0); // <-- Aim angle in degrees
+    private static final int GOAL_TAG_ID = 35; // <-- CHANGE THIS to your goal's AprilTag ID
+    private double targetX = 24.0;
+    private double targetY = 24.0;
+    private double targetH = Math.toRadians(0.0); // <-- Aim angle in degrees
 
     // Control Gains & Tolerances
     private static final double DRIVE_KP = 0.04;
@@ -145,7 +145,11 @@ public class OpMode02 extends LinearOpMode {
                 fieldCentric = !fieldCentric;
             }
             lastBPressed = gamepad1.b;
-
+            if (gamepad1.dpad_down) {
+                targetX = robotX;
+                targetY = robotY;
+                targetH = heading;
+            }
             // Reset yaw and estimated coordinates with X
             if (gamepad1.x) {
                 if (imu != null) {
@@ -186,10 +190,10 @@ public class OpMode02 extends LinearOpMode {
 
                 switch (autoState) {
                     case DRIVING_TO_TARGET:
-                        double dx = TARGET_X - robotX;
-                        double dy = TARGET_Y - robotY;
+                        double dx = targetX - robotX;
+                        double dy = targetY - robotY;
                         double distance = Math.hypot(dx, dy);
-                        double headingError = AngleUnit.normalizeRadians(TARGET_HEADING - heading);
+                        double headingError = AngleUnit.normalizeRadians(targetH - heading);
 
                         if (distance <= ARRIVAL_TOLERANCE_IN && Math.abs(headingError) <= HEADING_TOLERANCE_RAD) {
                             ly = 0.0;
@@ -215,7 +219,7 @@ public class OpMode02 extends LinearOpMode {
                         rx = 0.0;
                         // Wait 1.0 second for shooter wheel to reach full speed
                         if (autoTimer.seconds() >= 1.0) {
-                            if (rshServo != null) rshServo.setPosition(0.0);
+                            if (rshServo != null) rshServo.setPosition(0.8);
                             autoTimer.reset();
                             autoState = AutoState.FIRING;
                         }
@@ -226,7 +230,7 @@ public class OpMode02 extends LinearOpMode {
                         lx = 0.0;
                         rx = 0.0;
                         // Hold servo open for 1.2 seconds, then reset everything
-                        if (autoTimer.seconds() >= 1.2) {
+                        if (autoTimer.seconds() >= 5.0) {
                             if (rshServo != null) rshServo.setPosition(0.5);
                             if (Shooter != null) Shooter.setPower(0.0);
                             autoState = AutoState.IDLE;
